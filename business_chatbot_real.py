@@ -7,6 +7,9 @@ from typing import Dict, List, Optional, Tuple
 from enum import Enum
 from dotenv import load_dotenv
 from redis_cache import cache, CacheKeys
+import threading
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 # Load environment variables
 load_dotenv()
@@ -37,6 +40,41 @@ class APIConnector:
         
         self.meta_token = os.getenv("META_ACCESS_TOKEN")
         self.meta_ad_account = os.getenv("META_AD_ACCOUNT_ID")
+        
+        # Initialize optimized HTTP session with connection pooling
+        self.session = self._create_optimized_session()
+        self._session_lock = threading.Lock()
+    
+    def _create_optimized_session(self):
+        """Create an optimized requests session with connection pooling and retries"""
+        session = requests.Session()
+        
+        # Configure retry strategy
+        retry_strategy = Retry(
+            total=3,
+            backoff_factor=1,
+            status_forcelist=[429, 500, 502, 503, 504],
+        )
+        
+        # Configure HTTP adapter with connection pooling
+        adapter = HTTPAdapter(
+            pool_connections=10,  # Number of connection pools
+            pool_maxsize=20,      # Max connections per pool
+            max_retries=retry_strategy
+        )
+        
+        session.mount("http://", adapter)
+        session.mount("https://", adapter)
+        
+        # Set default timeout
+        session.timeout = 30
+        
+        return session
+    
+    def _make_request(self, method: str, url: str, **kwargs):
+        """Thread-safe HTTP request with optimized session"""
+        with self._session_lock:
+            return getattr(self.session, method.lower())(url, **kwargs)
     
     def get_monthly_data(self, month):
         """Get data for specific month using store timezone (Asia/Kolkata)"""
@@ -159,7 +197,8 @@ class APIConnector:
             }
             
             # Get shipments with pagination
-            shipments_response = requests.get(
+            shipments_response = self._make_request(
+                "GET",
                 "https://apiv2.shiprocket.in/v1/external/shipments",
                 headers=headers,
                 params={'per_page': 100}  # Get more shipments per page

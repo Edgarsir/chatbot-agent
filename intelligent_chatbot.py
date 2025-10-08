@@ -33,7 +33,7 @@ class IntelligentBusinessChatbot:
         
         # Configure Gemini AI
         genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-        self.model = genai.GenerativeModel('gemini-pro')
+        self.model = genai.GenerativeModel('gemini-2.5-flash')
         
         # Store timezone
         self.store_tz = pytz.timezone('Asia/Kolkata')
