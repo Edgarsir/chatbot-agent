@@ -1,0 +1,9 @@
+google-generativeai>=0.3.0
+python-dotenv>=1.0.0
+requests>=2.25.0
+shopifyapi>=12.0.0
+facebook-business>=23.0.0
+redis>=5.0.0
+hiredis>=2.2.0
+pytz>=2023.3
+dateparser>=1.1.0
